@@ -3,12 +3,15 @@ import VkApi from 'node-vkapi'
 import { logger, inspect } from './logger'
 import colors from 'colors/safe'
 import fs from 'fs'
+import { readTimeout, withTimeout } from './timeout'
 
 const VK_API_VERSION = 5.131
 const VK_API_LANGUAGE = 'ru'
 const DEFAULT_API_DELAY = 50
+const DEFAULT_API_TIMEOUT = 30 * 1000
 const LONG_POLL_DELAY = 0
 export function initVkBot(update_handler) {
+  const api_timeout = readTimeout('VK_BOT_API_TIMEOUT', DEFAULT_API_TIMEOUT)
   const vk_bot = new Bot({
     token: process.env.VK_BOT_TOKEN,
     api: {
@@ -22,15 +25,23 @@ export function initVkBot(update_handler) {
     baseDelay: parseInt(process.env.VK_BOT_API_DELAY, 10) || DEFAULT_API_DELAY,
   })
   vk_bot.api = (method, parameters) =>
-    vk_api_client.call(method, {
-      lang: VK_API_LANGUAGE,
-      ...parameters,
-    })
+    withTimeout(
+      vk_api_client.call(method, {
+        lang: VK_API_LANGUAGE,
+        ...parameters,
+      }),
+      api_timeout,
+      `VK API method ${method} timed out after ${api_timeout} ms`,
+    )
   vk_bot.uploadPhoto = (path, peer_id) =>
-    vk_api_client.upload('photo_pm', fs.createReadStream(path), {
-      lang: VK_API_LANGUAGE,
-      peer_id,
-    })
+    withTimeout(
+      vk_api_client.upload('photo_pm', fs.createReadStream(path), {
+        lang: VK_API_LANGUAGE,
+        peer_id,
+      }),
+      api_timeout,
+      `VK photo upload timed out after ${api_timeout} ms`,
+    )
   vk_bot.on('update', update => {
     update_handler(vk_bot, update)
   })
@@ -110,23 +121,25 @@ function sendFilteredResponse(
 
 export function makeErrorHandler(message_handler, message_filter) {
   return (vk_bot, message, log_prefix = '') => {
-    return message_handler(vk_bot, message, log_prefix).catch(error => {
-      logError(error, log_prefix)
+    return Promise.resolve()
+      .then(() => message_handler(vk_bot, message, log_prefix))
+      .catch(error => {
+        logError(error, log_prefix)
 
-      return sendFilteredResponse(
-        vk_bot,
-        message,
-        message_filter,
-        {
-          message:
-            process.env.VK_BOT_ERROR ||
-            "I'm sorry, but error has occurred " +
-              'on a processing of your message. ' +
-              'Please, try again.',
-        },
-        log_prefix,
-      ).catch(error => logError(error, log_prefix))
-    })
+        return sendFilteredResponse(
+          vk_bot,
+          message,
+          message_filter,
+          {
+            message:
+              process.env.VK_BOT_ERROR ||
+              "I'm sorry, but error has occurred " +
+                'on a processing of your message. ' +
+                'Please, try again.',
+          },
+          log_prefix,
+        ).catch(error => logError(error, log_prefix))
+      })
   }
 }
 

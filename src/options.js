@@ -9,6 +9,9 @@ const EPILOG = `Environment variables:
   VK_BOT_TOKEN          VK API access token                            [string]
   VK_BOT_GROUP          ID or screen name of the group                 [string]
   VK_BOT_COMMAND        Messages process command                       [string]
+  VK_BOT_COMMAND_TIMEOUT
+                        Command processing timeout in ms (default:     [integer]
+                        30000)
   VK_BOT_USE_CACHE      Cache attachments (allowed: TRUE)              [boolean]
   VK_BOT_CACHE          File where to persist cached attachments       [string]
                         (default: ~/.vk-bot/attachments.json)
@@ -39,6 +42,7 @@ const EPILOG = `Environment variables:
                         TRUE)
   VK_BOT_API_DELAY      Base delay between calls to VK API in ms       [integer]
                         (default: 50)
+  VK_BOT_API_TIMEOUT    VK API call timeout in ms (default: 30000)     [integer]
 
 Copyright (C) 2017-2018, 2021 thewizardplusplus`
 export default function processOptions() {
